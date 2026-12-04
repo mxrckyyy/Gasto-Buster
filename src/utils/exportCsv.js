@@ -57,25 +57,4 @@ export function buildCsv(expenses) {
   return [[...CSV_HEADERS].join(','), ...rows].join('\r\n');
 }
 
-/**
- * Downloads the given records as a CSV file.
- *
- * @param {object[]} expenses - Valid expense/income records.
- */
-export function exportToCsv(expenses) {
-  const csv = buildCsv(expenses);
-  const blob = new Blob([`\uFEFF${csv}`], {
-    type: 'text/csv;charset=utf-8;',
-  });
-  const url = URL.createObjectURL(blob);
 
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = CSV_FILENAME;
-  link.style.display = 'none';
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-
-  URL.revokeObjectURL(url);
-}

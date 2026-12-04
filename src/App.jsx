@@ -11,6 +11,8 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import Header from './components/layout/Header.jsx';
 import Sidebar from './components/layout/Sidebar.jsx';
 import Dashboard from './components/dashboard/Dashboard.jsx';
@@ -51,6 +53,55 @@ export default function App() {
     },
     []
   );
+
+  // Android back button: close topmost overlay, then drawer, then navigate/exit.
+  // Prevents WebView hash-history back from unexpectedly reloading the SPA.
+  const viewRef = useRef(view);
+  const isModalOpenRef = useRef(isModalOpen);
+  const isSettingsOpenRef = useRef(isSettingsOpen);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
+  useEffect(() => {
+    isModalOpenRef.current = isModalOpen;
+  }, [isModalOpen]);
+  useEffect(() => {
+    isSettingsOpenRef.current = isSettingsOpen;
+  }, [isSettingsOpen]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return undefined;
+
+    let handle;
+    (async () => {
+      handle = await CapacitorApp.addListener('backButton', () => {
+        const openDialogs = Array.from(
+          document.querySelectorAll('[role="dialog"]')
+        );
+        const topDialog = openDialogs[openDialogs.length - 1];
+
+        if (topDialog) {
+          // Let existing dialog Escape handlers run (Sheet/PageShell/modals).
+          topDialog.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+          );
+          return;
+        }
+
+        if (viewRef.current === 'periods') {
+          setView('dashboard');
+          return;
+        }
+
+        CapacitorApp.exitApp();
+      });
+    })();
+
+    return () => {
+      if (handle?.remove) handle.remove();
+      else handle?.then?.((h) => h?.remove?.());
+    };
+  }, []);
 
   const openAddModal = () => {
     setEditingExpense(null);

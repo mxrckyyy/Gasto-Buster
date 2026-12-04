@@ -20,7 +20,7 @@
  * so the drawer always shows full labels and never a collapse toggle.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Wallet,
   LayoutDashboard,
@@ -83,7 +83,18 @@ export default function Sidebar({
   onNavigate,
 }) {
   const { totalExpense, netBalance, todaySpent, settings } = useExpenseContext();
-  const [activeId, setActiveId] = useState('summary');
+  const [activeId, setActiveId] = useState(() =>
+    view === 'periods' ? 'reports' : 'summary'
+  );
+
+  // Keep the sidebar highlight in sync with the active view. The mobile drawer
+  // remounts on open, so without this it would always fall back to "Summary".
+  useEffect(() => {
+    setActiveId((current) => {
+      if (view === 'periods') return 'reports';
+      return current === 'reports' ? 'summary' : current;
+    });
+  }, [view]);
 
   const currencyOpts = { currency: settings.currency, locale: settings.locale };
   const money = (value) => formatCurrency(value, currencyOpts);

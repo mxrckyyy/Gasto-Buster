@@ -17,6 +17,9 @@
  *   - no BOM: the header row stays byte-exact to the contract
  */
 
+import { Capacitor } from '@capacitor/core';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { toISODate } from '../utils/formatters.js';
 import { toISOWeek } from './periods.js';
 
@@ -130,4 +133,78 @@ export function downloadFile(filename, content, mimeType) {
   document.body.removeChild(link);
 
   URL.revokeObjectURL(url);
+}
+
+/**
+ * Saves a CSV export in a platform-appropriate way.
+ *
+ * Web/PWA: triggers a browser download (existing behavior).
+ * Native Android: writes the CSV to the app cache and opens the system share
+ * sheet so the user can save it to Downloads/Files/Drive or another app.
+ * We avoid app-private-only storage and broad storage permissions.
+ *
+ * @param {string} filename
+ * @param {string} content
+ * @returns {Promise<{ ok: boolean, filename: string, destination: string, cancelled?: boolean, shared?: boolean, error?: string }>}
+ */
+export async function saveCsvExport(filename, content, mimeType = 'text/csv;charset=utf-8') {
+  if (!Capacitor.isNativePlatform()) {
+    downloadFile(filename, content, mimeType);
+    return {
+      ok: true,
+      filename,
+      destination: 'your device Downloads folder',
+      shared: false,
+    };
+  }
+
+  try {
+    await Filesystem.writeFile({
+      path: filename,
+      data: content,
+      directory: Directory.Cache,
+      encoding: Encoding.UTF8,
+      recursive: true,
+    });
+
+    const { uri } = await Filesystem.getUri({
+      path: filename,
+      directory: Directory.Cache,
+    });
+
+    try {
+      await Share.share({
+        title: filename,
+        text: `Gasto Buster CSV export: ${filename}`,
+        url: uri,
+        dialogTitle: 'Save or share CSV export',
+      });
+    } catch (shareError) {
+      const message = String(shareError?.message || shareError || '').toLowerCase();
+      if (message.includes('cancel')) {
+        return {
+          ok: false,
+          cancelled: true,
+          filename,
+          destination: 'Share sheet',
+          error: 'Export cancelled before saving.',
+        };
+      }
+      throw shareError;
+    }
+
+    return {
+      ok: true,
+      filename,
+      destination: 'the location you selected in the share sheet (if saved)',
+      shared: true,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      filename,
+      destination: '',
+      error: error instanceof Error ? error.message : 'Unable to export CSV.',
+    };
+  }
 }

@@ -24,7 +24,8 @@ import {
   formatSignedCurrency,
   formatFriendlyDate,
 } from '../../utils/formatters.js';
-import { exportToCsv } from '../../utils/exportCsv.js';
+import { buildCsv, CSV_FILENAME } from '../../utils/exportCsv.js';
+import { saveCsvExport } from '../../lib/export.js';
 import CategoryIcon from '../common/CategoryIcon.jsx';
 import Card from '../ui/Card.jsx';
 import Chip from '../ui/Chip.jsx';
@@ -58,6 +59,8 @@ export default function TransactionList({
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [sortOrder, setSortOrder] = useState('newest'); // 'newest' | 'highest'
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [exportFeedback, setExportFeedback] = useState(null);
+  const [isExporting, setIsExporting] = useState(false);
 
   const filteredExpenses = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -85,6 +88,41 @@ export default function TransactionList({
     setConfirmDeleteId(null);
   };
 
+  const handleExport = async () => {
+    if (isExporting || expenses.length === 0) return;
+    setIsExporting(true);
+    setExportFeedback(null);
+
+    const csv = `\uFEFF${buildCsv(expenses)}`;
+    const result = await saveCsvExport(
+      CSV_FILENAME,
+      csv,
+      'text/csv;charset=utf-8;'
+    );
+    setIsExporting(false);
+
+    if (result.ok) {
+      const location = result.shared
+        ? `Share sheet completed for ${result.filename}. If you chose Save to Files or Downloads, confirm the file in that location.`
+        : `Saved to ${result.destination}. Check your Downloads/Files app for ${result.filename}.`;
+      setExportFeedback({ type: 'success', message: `Exported ${result.filename}. ${location}` });
+      return;
+    }
+
+    if (result.cancelled) {
+      setExportFeedback({
+        type: 'info',
+        message: `Export cancelled. ${result.filename} was not saved.`,
+      });
+      return;
+    }
+
+    setExportFeedback({
+      type: 'error',
+      message: `CSV export failed for ${result.filename}. ${result.error || 'Please try again.'}`,
+    });
+  };
+
   const currencyOpts = { currency: settings.currency, locale: settings.locale };
   const hasActiveFilters = searchQuery.trim() !== '' || categoryFilter !== 'all';
 
@@ -104,18 +142,35 @@ export default function TransactionList({
           {/* Export all records as CSV (dashboard only — the period view
               ships its own Export menu instead) */}
           {showExport && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="ml-auto w-11 sm:w-auto"
-              onClick={() => exportToCsv(expenses)}
-              disabled={expenses.length === 0}
-              aria-label="Export CSV"
-              title="Export all transactions as CSV"
-            >
-              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Export CSV</span>
-            </Button>
+            <div className="ml-auto flex flex-col items-end gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="w-11 sm:w-auto"
+                onClick={handleExport}
+                disabled={expenses.length === 0 || isExporting}
+                aria-label="Export CSV"
+                title="Export all transactions as CSV"
+              >
+                <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">{isExporting ? 'Exporting...' : 'Export CSV'}</span>
+              </Button>
+              {exportFeedback && (
+                <p
+                  role="status"
+                  className={cn(
+                    'max-w-sm text-right text-xs',
+                    exportFeedback.type === 'error'
+                      ? 'text-danger'
+                      : exportFeedback.type === 'info'
+                        ? 'text-gray-300'
+                        : 'text-success'
+                  )}
+                >
+                  {exportFeedback.message}
+                </p>
+              )}
+            </div>
           )}
         </div>
 

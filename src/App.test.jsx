@@ -259,9 +259,15 @@ describe('ExportMenu', () => {
       );
 
       await waitFor(() =>
-        expect(screen.getByRole('status')).toHaveTextContent(
-          /^Exported gasto-buster_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.csv$/
-        )
+        expect(
+          screen
+            .getAllByRole('status')
+            .some((el) =>
+              /^Exported gasto-buster_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.csv\b/.test(
+                el.textContent || ''
+              )
+            )
+        ).toBe(true)
       );
       expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
       expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:gb-test');

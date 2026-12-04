@@ -6,8 +6,8 @@
  * icon source reproducible without adding a canvas/imagemagick toolchain.
  *
  * Art direction (normalized 0..1 coordinates, so one routine renders both sizes):
- *   - slate-900 full-bleed background (`theme_color` #0f172a)
- *   - an indigo wallet with a card tucked behind it and a darker pocket/clasp
+ *   - app base background (#0a0a0b)
+ *   - yellow accent wallet with a lighter card tucked behind it and a darker pocket/clasp
  *   - all artwork stays inside a centered circle of radius 0.28, comfortably
  *     within the 80% maskable safe zone (radius 0.4) used by Android.
  *
@@ -20,13 +20,13 @@ const zlib = require('zlib');
 
 const OUT_DIR = path.join(__dirname, '..', 'public', 'icons');
 
-/** [r, g, b, a] */
+/** [r, g, b, a] - aligned with Gasto Buster UI tokens. */
 const COLORS = {
-  background: [15, 23, 42, 255], // #0f172a  slate-900
-  card: [199, 210, 254, 255], // #c7d2fe  indigo-200
-  wallet: [99, 102, 241, 255], // #6366f1  indigo-500
-  pocket: [79, 70, 229, 255], // #4f46e5  indigo-600
-  clasp: [224, 231, 255, 255], // #e0e7ff  indigo-100
+  background: [10, 10, 11, 255], // #0a0a0b  bg-base
+  card: [255, 213, 74, 255], // #ffd54a  yellow-hi
+  wallet: [255, 195, 0, 255], // #ffc300  accent yellow
+  pocket: [201, 154, 0, 255], // #c99a00  yellow-lo
+  clasp: [10, 10, 11, 255], // #0a0a0b  on-yellow
 };
 
 // --- PNG encoding ---------------------------------------------------------
@@ -215,19 +215,39 @@ function verifyPng(png, width, height) {
   }
 }
 
+function writePng(file, size) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const rgba = renderIcon(size);
+  const png = encodePng(size, size, rgba);
+  verifyPng(png, size, size);
+  fs.writeFileSync(file, png);
+  process.stdout.write(
+    `generated ${path.relative(process.cwd(), file)} (${size}x${size}, ${png.length} bytes)\n`
+  );
+}
+
 function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
   for (const size of [192, 512]) {
-    const rgba = renderIcon(size);
-    const png = encodePng(size, size, rgba);
-    verifyPng(png, size, size);
+    writePng(path.join(OUT_DIR, `icon-${size}.png`), size);
+  }
 
-    const file = path.join(OUT_DIR, `icon-${size}.png`);
-    fs.writeFileSync(file, png);
-    process.stdout.write(
-      `generated ${path.relative(process.cwd(), file)} (${size}x${size}, ${png.length} bytes)\n`
-    );
+  // Keep Android launcher icons on-brand (legacy mipmaps + adaptive foreground).
+  const androidRes = path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'res');
+  const mipmaps = {
+    'mipmap-mdpi': 48,
+    'mipmap-hdpi': 72,
+    'mipmap-xhdpi': 96,
+    'mipmap-xxhdpi': 144,
+    'mipmap-xxxhdpi': 192,
+  };
+
+  for (const [dir, size] of Object.entries(mipmaps)) {
+    const base = path.join(androidRes, dir);
+    writePng(path.join(base, 'ic_launcher.png'), size);
+    writePng(path.join(base, 'ic_launcher_round.png'), size);
+    writePng(path.join(base, 'ic_launcher_foreground.png'), size);
   }
 }
 

@@ -104,7 +104,7 @@ export default function PageShell({ header, sidebar, children, className }) {
 
       <div className="flex min-w-0 flex-col">
         {headerNode}
-        <main className="flex w-full min-w-0 flex-1 flex-col gap-[var(--section-gap)] px-[var(--gutter)] py-[var(--space-5)]">
+        <main className="flex w-full min-w-0 flex-1 flex-col gap-[var(--section-gap)] px-[var(--gutter)] pt-[var(--space-5)] pb-[calc(var(--space-5)+env(safe-area-inset-bottom,0px))]">
           {children}
         </main>
       </div>

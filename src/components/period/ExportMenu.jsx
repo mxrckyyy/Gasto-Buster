@@ -15,7 +15,7 @@ import useExpenseContext from '../../hooks/useExpenseContext.js';
 import usePeriod from '../../hooks/usePeriod.js';
 import { CATEGORY_MAP } from '../../constants/categories.js';
 import { FOCUS_RING_CLASSES } from '../../constants/ui.js';
-import { toCSV, buildFilename, downloadFile } from '../../lib/export.js';
+import { toCSV, buildFilename, saveCsvExport } from '../../lib/export.js';
 import Button from '../ui/Button.jsx';
 import Sheet from '../ui/Sheet.jsx';
 import { cn } from '../../utils/cn.js';
@@ -27,6 +27,8 @@ export default function ExportMenu() {
   const { range, filteredExpenses } = usePeriod();
   const [isOpen, setIsOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  const [feedback, setFeedback] = useState(null);
+  const [isExporting, setIsExporting] = useState(false);
   const announceTimerRef = useRef(null);
 
   useEffect(
@@ -38,27 +40,54 @@ export default function ExportMenu() {
 
   const close = () => setIsOpen(false);
 
-  const runExport = (scope) => {
+  const announce = (message) => {
+    setAnnouncement('');
+    if (announceTimerRef.current) clearTimeout(announceTimerRef.current);
+    announceTimerRef.current = setTimeout(() => {
+      setAnnouncement(message);
+    }, 50);
+  };
+
+  const runExport = async (scope) => {
+    if (isExporting) return;
+    setIsExporting(true);
+    setFeedback(null);
+
     const rows = scope === 'period' ? filteredExpenses : expenses;
     const csv = toCSV(rows, {
       categories: CATEGORY_MAP,
       currency: settings.currency,
     });
     const filename = buildFilename(scope, scope === 'period' ? range : undefined);
-    downloadFile(filename, csv, 'text/csv;charset=utf-8');
 
+    const result = await saveCsvExport(filename, csv);
     setIsOpen(false);
-    // Clear first so back-to-back identical exports re-announce.
-    setAnnouncement('');
-    if (announceTimerRef.current) clearTimeout(announceTimerRef.current);
-    announceTimerRef.current = setTimeout(() => {
-      setAnnouncement(`Exported ${filename}`);
-    }, 50);
+    setIsExporting(false);
+
+    if (result.ok) {
+      const location = result.shared
+        ? `Share sheet completed for ${result.filename}. If you chose Save to Files or Downloads, confirm the file in that location.`
+        : `Saved to ${result.destination}. Check your Downloads/Files app for ${result.filename}.`;
+      const message = `Exported ${result.filename}. ${location}`;
+      setFeedback({ type: 'success', message });
+      announce(message);
+      return;
+    }
+
+    if (result.cancelled) {
+      const message = `Export cancelled. ${result.filename} was not saved.`;
+      setFeedback({ type: 'info', message });
+      announce(message);
+      return;
+    }
+
+    const message = `CSV export failed for ${result.filename}. ${result.error || 'Please try again.'}`;
+    setFeedback({ type: 'error', message });
+    announce(message);
   };
 
   return (
-    <div className="flex items-center gap-2">
-      {/* Export completion announcements (persists after the menu closes) */}
+    <div className="flex flex-col items-end gap-2">
       <div role="status" aria-live="polite" className="sr-only">
         {announcement}
       </div>
@@ -69,10 +98,27 @@ export default function ExportMenu() {
         onClick={() => setIsOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
+        disabled={isExporting}
       >
         <Download className="h-4 w-4" aria-hidden="true" />
-        Export CSV
+        {isExporting ? 'Exporting...' : 'Export CSV'}
       </Button>
+
+      {feedback && (
+        <p
+          role="status"
+          className={cn(
+            'max-w-sm text-right text-xs',
+            feedback.type === 'error'
+              ? 'text-danger'
+              : feedback.type === 'info'
+                ? 'text-gray-300'
+                : 'text-success'
+          )}
+        >
+          {feedback.message}
+        </p>
+      )}
 
       <Sheet
         isOpen={isOpen}
@@ -85,7 +131,8 @@ export default function ExportMenu() {
           type="button"
           data-autofocus
           onClick={() => runExport('period')}
-          className={cn(MENU_ITEM_CLASSES)}
+          disabled={isExporting}
+          className={cn(MENU_ITEM_CLASSES, isExporting && 'opacity-60')}
         >
           <FileSpreadsheet className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
           Export this period (CSV)
@@ -93,7 +140,8 @@ export default function ExportMenu() {
         <button
           type="button"
           onClick={() => runExport('all')}
-          className={cn(MENU_ITEM_CLASSES)}
+          disabled={isExporting}
+          className={cn(MENU_ITEM_CLASSES, isExporting && 'opacity-60')}
         >
           <Database className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
           Export all data (CSV)
