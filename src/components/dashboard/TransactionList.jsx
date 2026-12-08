@@ -304,22 +304,29 @@ export default function TransactionList({
                     </button>
 
                     {confirmDeleteId === expense.id ? (
-                      <div className="flex items-center gap-1">
+                      <div
+                        className="flex items-center gap-1"
+                        role="group"
+                        aria-label={`Delete transaction ${expense.title}`}
+                      >
+                        <span className="sr-only sm:not-sr-only sm:whitespace-nowrap text-xs text-gray-400">
+                          Delete this transaction?
+                        </span>
                         <Button
                           variant="danger-solid"
                           size="sm"
                           onClick={() => handleDelete(expense.id)}
-                          aria-label={`Confirm deleting ${expense.title}`}
+                          aria-label={`Delete transaction ${expense.title}`}
                         >
-                          Confirm
+                          Delete
                         </Button>
                         <Button
                           variant="secondary"
                           size="sm"
                           onClick={() => setConfirmDeleteId(null)}
-                          aria-label={`Cancel deleting ${expense.title}`}
+                          aria-label={`Keep transaction ${expense.title}`}
                         >
-                          Cancel
+                          Keep
                         </Button>
                       </div>
                     ) : (

@@ -60,13 +60,38 @@ function FieldError({ id, message }) {
  *   invalid?: boolean,
  * }} props
  */
-export function CategorySelect({ id, value, options, onChange, invalid = false }) {
+export function CategorySelect({
+  id,
+  value,
+  options,
+  onChange,
+  invalid = false,
+  ariaDescribedBy,
+  ariaLabelledBy,
+}) {
   const [isOpen, setIsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const containerRef = useRef(null);
   const toggleRef = useRef(null);
+  const optionRefs = useRef([]);
+  const listboxId = `${id}-listbox`;
 
-  const selected = options.find((option) => option.id === value) ?? options[0];
+  const selectedIndex = Math.max(
+    0,
+    options.findIndex((option) => option.id === value)
+  );
+  const selected = options[selectedIndex] ?? options[0];
   const SelectedIcon = getCategoryIcon(selected.id);
+
+  const openListbox = (nextIndex = selectedIndex) => {
+    setActiveIndex(nextIndex);
+    setIsOpen(true);
+  };
+
+  const closeListbox = ({ restoreFocus = true } = {}) => {
+    setIsOpen(false);
+    if (restoreFocus) toggleRef.current?.focus();
+  };
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -80,9 +105,9 @@ export function CategorySelect({ id, value, options, onChange, invalid = false }
     // the surrounding dialog open until the listbox itself is dismissed.
     const handleKeyDown = (event) => {
       if (event.key !== 'Escape') return;
-      setIsOpen(false);
+      event.preventDefault();
       event.stopPropagation();
-      toggleRef.current?.focus();
+      closeListbox({ restoreFocus: true });
     };
     // Tabbing out of the dropdown dismisses it instead of leaving it dangling.
     const handleFocusIn = (event) => {
@@ -101,10 +126,81 @@ export function CategorySelect({ id, value, options, onChange, invalid = false }
     };
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const index = activeIndex >= 0 ? activeIndex : selectedIndex;
+    optionRefs.current[index]?.focus();
+  }, [isOpen, activeIndex, selectedIndex]);
+
   const selectOption = (categoryId) => {
     onChange(categoryId);
-    setIsOpen(false);
-    toggleRef.current?.focus();
+    closeListbox({ restoreFocus: true });
+  };
+
+  const moveActive = (nextIndex) => {
+    const count = options.length;
+    if (count === 0) return;
+    const normalized = ((nextIndex % count) + count) % count;
+    setActiveIndex(normalized);
+  };
+
+  const handleToggleKeyDown = (event) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      openListbox(selectedIndex);
+      return;
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      openListbox(selectedIndex);
+      return;
+    }
+    if (event.key === 'Home') {
+      event.preventDefault();
+      openListbox(0);
+      return;
+    }
+    if (event.key === 'End') {
+      event.preventDefault();
+      openListbox(options.length - 1);
+      return;
+    }
+    if ((event.key === 'Enter' || event.key === ' ') && isOpen) {
+      event.preventDefault();
+      closeListbox({ restoreFocus: true });
+    }
+  };
+
+  const handleOptionKeyDown = (event, index) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      moveActive(index + 1);
+      return;
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      moveActive(index - 1);
+      return;
+    }
+    if (event.key === 'Home') {
+      event.preventDefault();
+      moveActive(0);
+      return;
+    }
+    if (event.key === 'End') {
+      event.preventDefault();
+      moveActive(options.length - 1);
+      return;
+    }
+    if (event.key === 'Tab') {
+      // Allow focus to move naturally; focusin handler closes the listbox.
+      setIsOpen(false);
+      return;
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      selectOption(options[index].id);
+    }
   };
 
   return (
@@ -113,10 +209,20 @@ export function CategorySelect({ id, value, options, onChange, invalid = false }
         id={id}
         ref={toggleRef}
         type="button"
-        onClick={() => setIsOpen((open) => !open)}
+        onClick={() => {
+          if (isOpen) {
+            closeListbox({ restoreFocus: true });
+          } else {
+            openListbox(selectedIndex);
+          }
+        }}
+        onKeyDown={handleToggleKeyDown}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        aria-controls={listboxId}
         aria-invalid={invalid || undefined}
+        aria-describedby={ariaDescribedBy || undefined}
+        aria-labelledby={ariaLabelledBy || undefined}
         className={cn(
           FIELD_CLASSES,
           'flex items-center justify-between gap-2 text-left'
@@ -140,19 +246,25 @@ export function CategorySelect({ id, value, options, onChange, invalid = false }
 
       {isOpen && (
         <ul
+          id={listboxId}
           role="listbox"
           aria-label="Category"
           className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-onyx-line bg-elevated py-1 shadow-xl"
         >
-          {options.map((option) => {
+          {options.map((option, index) => {
             const OptionIcon = getCategoryIcon(option.id);
             const isSelected = option.id === selected.id;
             return (
               <li key={option.id} role="presentation">
                 <button
+                  ref={(node) => {
+                    optionRefs.current[index] = node;
+                  }}
                   type="button"
                   role="option"
                   aria-selected={isSelected}
+                  tabIndex={index === (activeIndex >= 0 ? activeIndex : selectedIndex) ? 0 : -1}
+                  onKeyDown={(event) => handleOptionKeyDown(event, index)}
                   onClick={() => selectOption(option.id)}
                   className={cn(
                     `flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm transition hover:bg-onyx-soft ${FOCUS_RING_CLASSES}`,
@@ -418,7 +530,7 @@ export default function ExpenseFormModal({ isOpen, onClose, editExpense = null }
 
         {/* Category */}
         <div>
-          <label htmlFor="expense-category" className={LABEL_CLASSES}>
+          <label id="expense-category-label" htmlFor="expense-category" className={LABEL_CLASSES}>
             Category
           </label>
           <CategorySelect
@@ -432,6 +544,8 @@ export default function ExpenseFormModal({ isOpen, onClose, editExpense = null }
               })
             }
             invalid={Boolean(errors.category)}
+            ariaDescribedBy={errors.category?.message ? 'expense-category-error' : undefined}
+            ariaLabelledBy="expense-category-label expense-category"
           />
           {errors.category && (
             <FieldError id="expense-category-error" message={errors.category.message} />

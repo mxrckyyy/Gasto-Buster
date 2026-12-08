@@ -14,6 +14,7 @@ import { lazy, Suspense } from 'react';
 import ChartSkeleton from '../common/ChartSkeleton.jsx';
 import TransactionList from '../dashboard/TransactionList.jsx';
 import usePeriod from '../../hooks/usePeriod.js';
+import useExpenseContext from '../../hooks/useExpenseContext.js';
 import { formatPeriodLabel } from '../../utils/formatters.js';
 import PeriodSwitcher from './PeriodSwitcher.jsx';
 import PeriodNavigator from './PeriodNavigator.jsx';
@@ -29,6 +30,7 @@ const CategoryChart = lazy(() => import('../dashboard/CategoryChart.jsx'));
  * }} props
  */
 export default function PeriodsView({ onEdit }) {
+  const { expenses } = useExpenseContext();
   const {
     type,
     range,
@@ -55,7 +57,11 @@ export default function PeriodsView({ onEdit }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-gray-100">Reports</h2>
-        <ExportMenu />
+        <ExportMenu
+          periodExpenses={filteredExpenses}
+          periodRange={range}
+          allExpenses={expenses}
+        />
       </div>
 
       <PeriodSwitcher type={type} onChange={setType} />

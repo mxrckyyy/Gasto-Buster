@@ -198,11 +198,11 @@ describe('Period controls', () => {
     await waitForChart();
 
     // Total spent in the current week = the one in-period expense; the
-    // previous week had none, so percent renders as "—" (never NaN).
+    // previous week had none, so the UI shows an honest no-baseline label.
     const deltaLine = screen.getByText(/vs previous week/);
     const summaryCard = deltaLine.closest('section');
     expect(summaryCard).toHaveTextContent('₱100.00'); // total + absolute delta
-    expect(summaryCard).toHaveTextContent('—'); // percent null — no baseline
+    expect(summaryCard).toHaveTextContent('no previous comparison'); // percent null - no baseline
 
     // The list shows the in-period record and hides the out-of-period one.
     expect(screen.getByText('Weekly lunch')).toBeInTheDocument();
@@ -213,6 +213,7 @@ describe('Period controls', () => {
 describe('ExportMenu', () => {
   it('offers exactly two CSV items; Escape closes and focus returns to the trigger', async () => {
     const user = userEvent.setup();
+    seedExpenses();
     renderApp();
     await user.click(screen.getByRole('button', { name: 'Reports' }));
     await waitForChart();
@@ -238,6 +239,7 @@ describe('ExportMenu', () => {
 
   it('downloads the period CSV offline and announces the filename', async () => {
     const user = userEvent.setup();
+    seedExpenses();
 
     const originalCreate = URL.createObjectURL;
     const originalRevoke = URL.revokeObjectURL;

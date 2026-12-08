@@ -2,19 +2,16 @@
  * Gasto Buster — PeriodSummary.
  *
  * Card with the period's total spend and the comparison to the previous
- * equivalent period: "vs previous week + ₱120.00 (+13%)".
+ * equivalent period.
  *
- * Delta tones: positive → --success, negative → --danger, zero → gray.
+ * Delta semantics (spending): up = spent more (unfavorable, danger),
+ * down = spent less (favorable, success), equal = no change (neutral).
  * A null percent (previous period had nothing to compare against) renders
- * as the gray em dash "—" instead of NaN/Infinity.
+ * an honest "no previous comparison" label instead of a fabricated percent.
  */
 
 import Card from '../ui/Card.jsx';
-import {
-  formatCurrency,
-  formatPercent,
-  formatSignedCurrency,
-} from '../../utils/formatters.js';
+import { formatCurrency, formatPercent } from '../../utils/formatters.js';
 import { cn } from '../../utils/cn.js';
 
 /**
@@ -31,21 +28,28 @@ export default function PeriodSummary({ spent, delta, type, currency, locale }) 
   const noun = type === 'month' ? 'month' : 'week';
   const { absolute, percent } = delta;
 
+  const direction = absolute > 0 ? 'up' : absolute < 0 ? 'down' : 'same';
   const toneClass =
-    absolute > 0 ? 'text-success' : absolute < 0 ? 'text-danger' : 'text-gray-500';
+    direction === 'up'
+      ? 'text-danger'
+      : direction === 'down'
+        ? 'text-success'
+        : 'text-gray-500';
 
-  // formatSignedCurrency derives its +/- from `type`, so map the delta's
-  // sign onto the type the way the transaction rows do; zero is unsigned.
-  const absoluteLabel =
-    absolute === 0
-      ? formatCurrency(0, moneyOptions)
-      : formatSignedCurrency(absolute, {
-          type: absolute > 0 ? 'income' : 'expense',
-          ...moneyOptions,
-        });
-
+  const amount = formatCurrency(Math.abs(absolute), moneyOptions);
   const percentLabel =
-    percent === null ? '—' : `${percent > 0 ? '+' : ''}${formatPercent(percent, { locale })}`;
+    percent === null
+      ? null
+      : `${percent > 0 ? '+' : ''}${formatPercent(percent, { locale })}`;
+
+  let comparisonText;
+  if (direction === 'same') {
+    comparisonText = `No change vs previous ${noun}`;
+  } else {
+    const verb = direction === 'up' ? 'Up' : 'Down';
+    const detail = percentLabel ? ` (${percentLabel})` : ' (no previous comparison)';
+    comparisonText = `${verb} ${amount}${detail} vs previous ${noun}`;
+  }
 
   return (
     <Card as="section" pad={4}>
@@ -56,7 +60,7 @@ export default function PeriodSummary({ spent, delta, type, currency, locale }) 
         {formatCurrency(spent, moneyOptions)}
       </p>
       <p className={cn('mt-1 text-sm font-medium tabular-nums', toneClass)}>
-        vs previous {noun} {absoluteLabel} ({percentLabel})
+        {comparisonText}
       </p>
     </Card>
   );

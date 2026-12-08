@@ -3,13 +3,12 @@
  *
  * Branding (mobile/tablet; the sidebar carries it ≥ lg), a hamburger
  * that opens the navigation drawer (< lg), a visual daily budget
- * progress indicator (danger once the cap is breached), a Settings
- * trigger, and the Reset All Data action with a two-step confirmation.
- * Full-width with fluid --gutter padding; safe-area aware when
+ * progress indicator (danger once the cap is breached), and a Settings
+ * trigger. Full-width with fluid --gutter padding; safe-area aware when
  * installed as a PWA.
  */
 
-import { Wallet, Settings, RotateCcw, Menu } from 'lucide-react';
+import { Wallet, Settings, Menu } from 'lucide-react';
 import useExpenseContext from '../../hooks/useExpenseContext.js';
 import { formatCurrency } from '../../utils/formatters.js';
 import { ALLOWANCE_THRESHOLDS } from '../../constants/categories.js';
@@ -19,15 +18,11 @@ import Button from '../ui/Button.jsx';
 /**
  * @param {{
  *   onOpenSettings: () => void,
- *   onResetData: () => void,
- *   resetPending?: boolean,
  *   onOpenNav?: () => void,
  * }} props
  */
 export default function Header({
   onOpenSettings,
-  onResetData,
-  resetPending = false,
   onOpenNav,
 }) {
   const { todaySpent, isOverDailyLimit, settings } = useExpenseContext();
@@ -100,22 +95,6 @@ export default function Header({
           >
             <Settings className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline">Settings</span>
-          </Button>
-
-          <Button
-            variant={resetPending ? 'danger-solid' : 'danger'}
-            size="sm"
-            onClick={onResetData}
-            aria-label={
-              resetPending
-                ? 'Confirm resetting all data'
-                : 'Reset all data. Requires a second press to confirm.'
-            }
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">
-              {resetPending ? 'Confirm reset?' : 'Reset All Data'}
-            </span>
           </Button>
         </div>
       </div>

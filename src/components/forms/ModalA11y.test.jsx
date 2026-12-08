@@ -14,8 +14,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { ExpenseProvider } from '../../context/ExpenseContext.jsx';
-import ExpenseFormModal from './ExpenseFormModal.jsx';
+import ExpenseFormModal, { CategorySelect } from './ExpenseFormModal.jsx';
 import SettingsModal from './SettingsModal.jsx';
+import { CATEGORIES } from '../../constants/categories.js';
 
 function ExpenseModalHarness() {
   const [isOpen, setIsOpen] = useState(false);
@@ -177,9 +178,118 @@ describe('ExpenseFormModal — keyboard & focus', () => {
     );
     expect(document.getElementById('expense-category')).toHaveFocus();
   });
+
+  it('supports keyboard navigation and selection in the category listbox', async () => {
+    const user = userEvent.setup();
+    renderExpenseModal();
+    await user.click(screen.getByRole('button', { name: 'Open add form' }));
+
+    const trigger = document.getElementById('expense-category');
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+
+    const listbox = screen.getByRole('listbox');
+    expect(listbox).toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(trigger).toHaveAttribute('aria-controls', listbox.id);
+
+    // Default category is Food (first option) and receives focus when opened.
+    expect(screen.getByRole('option', { name: /Food/ })).toHaveFocus();
+
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('option', { name: /Transportation/ })).toHaveFocus();
+
+    await user.keyboard('{End}');
+    expect(screen.getByRole('option', { name: /Others/ })).toHaveFocus();
+
+    await user.keyboard('{Home}');
+    expect(screen.getByRole('option', { name: /Food/ })).toHaveFocus();
+
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{Enter}');
+
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(trigger).toHaveTextContent('Transportation');
+    expect(trigger).toHaveFocus();
+  });
 });
 
-describe('SettingsModal — keyboard & focus', () => {
+describe('CategorySelect — validation accessibility', () => {
+  const options = CATEGORIES.slice(0, 4);
+
+  function Harness({ initialInvalid = true }) {
+    const [value, setValue] = useState('food');
+    const [error, setError] = useState(
+      initialInvalid ? 'Choose a valid category.' : ''
+    );
+    return (
+      <div>
+        <label id="expense-category-label" htmlFor="expense-category">
+          Category
+        </label>
+        <CategorySelect
+          id="expense-category"
+          value={value}
+          options={options}
+          invalid={Boolean(error)}
+          ariaDescribedBy={error ? 'expense-category-error' : undefined}
+          ariaLabelledBy="expense-category-label expense-category"
+          onChange={(next) => {
+            setValue(next);
+            setError('');
+          }}
+        />
+        {error ? <p id="expense-category-error">{error}</p> : null}
+      </div>
+    );
+  }
+
+  it('associates an invalid category trigger with its error message', () => {
+    render(<Harness initialInvalid={true} />);
+
+    const trigger = screen.getByLabelText('Category');
+    const error = screen.getByText('Choose a valid category.');
+
+    expect(trigger).toHaveAttribute('aria-invalid', 'true');
+    expect(error).toHaveAttribute('id', 'expense-category-error');
+    expect(trigger).toHaveAttribute('aria-describedby', 'expense-category-error');
+    expect(trigger.getAttribute('aria-describedby')).toBe(error.id);
+    expect(trigger).toHaveAccessibleName();
+    expect(trigger.getAttribute('aria-label') || trigger.textContent).toBeTruthy();
+  });
+
+  it('removes the error association after a valid category selection clears validation', async () => {
+    const user = userEvent.setup();
+    render(<Harness initialInvalid={true} />);
+
+    const trigger = screen.getByLabelText('Category');
+    expect(trigger).toHaveAttribute('aria-describedby', 'expense-category-error');
+    expect(screen.getByText('Choose a valid category.')).toBeInTheDocument();
+
+    await user.click(trigger);
+    const optionButtons = screen.getAllByRole('option');
+    await user.click(optionButtons[1]);
+
+    expect(screen.queryByText('Choose a valid category.')).toBeNull();
+    expect(trigger).not.toHaveAttribute('aria-describedby');
+    expect(trigger).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    // Accessible name remains meaningful after validation clears.
+    expect(trigger).toHaveAccessibleName();
+    expect(screen.getByLabelText('Category')).toBe(trigger);
+  });
+
+  it('has no error description when valid from the start', () => {
+    render(<Harness initialInvalid={false} />);
+
+    const trigger = screen.getByLabelText('Category');
+    expect(trigger).not.toHaveAttribute('aria-describedby');
+    expect(trigger).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByText('Choose a valid category.')).toBeNull();
+  });
+});
+
+describe('SettingsModal - keyboard & focus', () => {
   it('labels the settings fields', async () => {
     const user = userEvent.setup();
     renderSettingsModal();

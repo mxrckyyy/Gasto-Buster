@@ -244,8 +244,9 @@ export default function SettingsModal({ isOpen, onClose }) {
                     />
                     <span>
                       This permanently deletes all{' '}
-                      <strong>{expenses.length}</strong> transactions and
-                      resets your settings. It cannot be undone.
+                      <strong>{expenses.length}</strong> transactions and restores
+                      your settings (including currency, daily allowance, locale, and
+                      month start day) to their defaults. This cannot be undone.
                     </span>
                   </p>
                   <div className="mt-3 flex gap-2">
@@ -255,7 +256,7 @@ export default function SettingsModal({ isOpen, onClose }) {
                       onClick={handleClearData}
                       className="flex-1"
                     >
-                      Yes, erase everything
+                      Erase all data
                     </Button>
                     <Button
                       variant="secondary"

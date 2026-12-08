@@ -12,7 +12,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, FileSpreadsheet, Database } from 'lucide-react';
 import useExpenseContext from '../../hooks/useExpenseContext.js';
-import usePeriod from '../../hooks/usePeriod.js';
 import { CATEGORY_MAP } from '../../constants/categories.js';
 import { FOCUS_RING_CLASSES } from '../../constants/ui.js';
 import { toCSV, buildFilename, saveCsvExport } from '../../lib/export.js';
@@ -22,9 +21,12 @@ import { cn } from '../../utils/cn.js';
 
 const MENU_ITEM_CLASSES = `flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium text-gray-100 transition hover:bg-onyx-soft ${FOCUS_RING_CLASSES}`;
 
-export default function ExportMenu() {
-  const { expenses, settings } = useExpenseContext();
-  const { range, filteredExpenses } = usePeriod();
+export default function ExportMenu({
+  periodExpenses = [],
+  periodRange,
+  allExpenses = [],
+}) {
+  const { settings } = useExpenseContext();
   const [isOpen, setIsOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [feedback, setFeedback] = useState(null);
@@ -50,15 +52,18 @@ export default function ExportMenu() {
 
   const runExport = async (scope) => {
     if (isExporting) return;
+
+    const rows = scope === 'period' ? periodExpenses : allExpenses;
+    if (rows.length === 0) return;
+
     setIsExporting(true);
     setFeedback(null);
 
-    const rows = scope === 'period' ? filteredExpenses : expenses;
     const csv = toCSV(rows, {
       categories: CATEGORY_MAP,
       currency: settings.currency,
     });
-    const filename = buildFilename(scope, scope === 'period' ? range : undefined);
+    const filename = buildFilename(scope, scope === 'period' ? periodRange : undefined);
 
     const result = await saveCsvExport(filename, csv);
     setIsOpen(false);
@@ -127,25 +132,49 @@ export default function ExportMenu() {
         panelClassName="gap-[var(--space-3)]"
       >
         <p className="text-sm font-semibold text-gray-100">Export</p>
-        <button
-          type="button"
-          data-autofocus
-          onClick={() => runExport('period')}
-          disabled={isExporting}
-          className={cn(MENU_ITEM_CLASSES, isExporting && 'opacity-60')}
-        >
-          <FileSpreadsheet className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-          Export this period (CSV)
-        </button>
-        <button
-          type="button"
-          onClick={() => runExport('all')}
-          disabled={isExporting}
-          className={cn(MENU_ITEM_CLASSES, isExporting && 'opacity-60')}
-        >
-          <Database className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-          Export all data (CSV)
-        </button>
+
+        <div className="flex flex-col gap-1">
+          <button
+            type="button"
+            data-autofocus
+            onClick={() => runExport('period')}
+            disabled={isExporting || periodExpenses.length === 0}
+            aria-describedby={periodExpenses.length === 0 ? 'export-period-empty' : undefined}
+            className={cn(
+              MENU_ITEM_CLASSES,
+              (isExporting || periodExpenses.length === 0) && 'opacity-60'
+            )}
+          >
+            <FileSpreadsheet className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+            Export this period (CSV)
+          </button>
+          {periodExpenses.length === 0 && (
+            <p id="export-period-empty" className="px-3 text-xs text-gray-400">
+              No transactions in this period to export.
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <button
+            type="button"
+            onClick={() => runExport('all')}
+            disabled={isExporting || allExpenses.length === 0}
+            aria-describedby={allExpenses.length === 0 ? 'export-all-empty' : undefined}
+            className={cn(
+              MENU_ITEM_CLASSES,
+              (isExporting || allExpenses.length === 0) && 'opacity-60'
+            )}
+          >
+            <Database className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+            Export all data (CSV)
+          </button>
+          {allExpenses.length === 0 && (
+            <p id="export-all-empty" className="px-3 text-xs text-gray-400">
+              No transactions to export.
+            </p>
+          )}
+        </div>
       </Sheet>
     </div>
   );

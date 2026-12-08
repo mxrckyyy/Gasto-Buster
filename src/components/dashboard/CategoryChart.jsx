@@ -92,10 +92,18 @@ export default function CategoryChart({ categoryTotals: totalsOverride }) {
   }
 
   return (
-    <Card as="section" pad={5}>
-      <h3 className="mb-[var(--space-4)] text-sm font-semibold uppercase tracking-wide text-gray-500">
+    <Card as="section" pad={5} aria-labelledby="category-chart-title" aria-describedby="category-chart-desc">
+      <h3
+        id="category-chart-title"
+        className="mb-[var(--space-4)] text-sm font-semibold uppercase tracking-wide text-gray-500"
+      >
         Spending by Category
       </h3>
+      <p id="category-chart-desc" className="sr-only">
+        Donut chart showing spending by category. Total spent:{' '}
+        {formatCurrency(totalSpent, currencyOpts)} across {data.length}{' '}
+        {data.length === 1 ? 'category' : 'categories'}. Category breakdown follows.
+      </p>
 
       <div className="flex flex-col items-center gap-[var(--space-5)] lg:flex-row">
         {/* Donut — fluid square; the legend below carries the same data
@@ -138,8 +146,11 @@ export default function CategoryChart({ categoryTotals: totalsOverride }) {
           </div>
         </div>
 
-        {/* Legend */}
-        <ul className="flex w-full flex-1 flex-col gap-[var(--space-2)]">
+        {/* Legend / accessible data alternative */}
+        <ul
+          className="flex w-full flex-1 flex-col gap-[var(--space-2)]"
+          aria-label="Spending by category breakdown"
+        >
           {data.map((entry) => (
             <li
               key={entry.id}

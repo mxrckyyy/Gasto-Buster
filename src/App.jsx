@@ -2,10 +2,9 @@
  * Gasto Buster — App shell.
  *
  * Owns the application chrome: PageShell (sidebar rail + mobile drawer),
- * Header, Sidebar, the Add/Edit + Settings modals, the global keyboard
- * shortcut (N / +), and the two-step data-reset confirmation. Main content
- * swaps in place between the Dashboard view and the period reports view
- * (view state lives in App — no router).
+ * Header, Sidebar, the Add/Edit + Settings modals, and the global keyboard
+ * shortcut (N / +). Main content swaps in place between the Dashboard view
+ * and the period reports view (view state lives in App — no router).
  *
  * Global expense state is provided by <ExpenseProvider> in main.jsx.
  */
@@ -19,10 +18,7 @@ import Dashboard from './components/dashboard/Dashboard.jsx';
 import PeriodsView from './components/period/PeriodsView.jsx';
 import ExpenseFormModal from './components/forms/ExpenseFormModal.jsx';
 import SettingsModal from './components/forms/SettingsModal.jsx';
-import useExpenseContext from './hooks/useExpenseContext.js';
 import PageShell from './components/ui/PageShell.jsx';
-
-const RESET_CONFIRM_MS = 4000;
 
 /** Keys that should never trigger the add-transaction shortcut. */
 function isTypingTarget(target) {
@@ -37,22 +33,11 @@ function isTypingTarget(target) {
 }
 
 export default function App() {
-  const { clearAllData } = useExpenseContext();
-
   // In-place main-content swap (no router): dashboard ⇄ period reports.
   const [view, setView] = useState('dashboard');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState(null);
-  const [resetPending, setResetPending] = useState(false);
-  const resetTimerRef = useRef(null);
-
-  useEffect(
-    () => () => {
-      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
-    },
-    []
-  );
 
   // Android back button: close topmost overlay, then drawer, then navigate/exit.
   // Prevents WebView hash-history back from unexpectedly reloading the SPA.
@@ -144,28 +129,12 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isModalOpen, isSettingsOpen]);
 
-  // Two-step confirmation: first arm, second press wipes local data.
-  const handleResetData = () => {
-    if (resetPending) {
-      clearAllData();
-      setResetPending(false);
-      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
-      return;
-    }
-
-    setResetPending(true);
-    if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
-    resetTimerRef.current = setTimeout(() => setResetPending(false), RESET_CONFIRM_MS);
-  };
-
   return (
     <PageShell
       header={({ openNav }) => (
         <Header
           onOpenNav={openNav}
           onOpenSettings={() => setIsSettingsOpen(true)}
-          onResetData={handleResetData}
-          resetPending={resetPending}
         />
       )}
       sidebar={({ collapsed, toggle, closeNav }) => (
